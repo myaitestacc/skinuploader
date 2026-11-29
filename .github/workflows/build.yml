@@ -1,0 +1,68 @@
+name: Build SkinUploader APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      levi_ref:
+        description: "LeviLauncher-Android tag to build"
+        default: "v1.7.1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@v4
+        with:
+          path: mine
+
+      - name: Checkout LeviLauncher-Android source
+        uses: actions/checkout@v4
+        with:
+          repository: LiteLDev/LeviLauncher-Android
+          ref: ${{ inputs.levi_ref }}
+          path: src
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Apply SkinUploader overlay
+        run: unzip -o mine/SkinUploader-overlay.zip -d src
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Accept licenses and install build tools
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "build-tools;35.0.0"
+
+      - name: Setup Xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: "2.9.9"
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28c
+          link-to-sdk: true
+
+      - name: Build debug APK
+        working-directory: src
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SkinUploader-debug-apk
+          path: src/app/build/outputs/apk/debug/*.apk
